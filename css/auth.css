@@ -1,0 +1,117 @@
+/* ── Auth Page ── */
+body.auth-page{background:linear-gradient(135deg,#0a1828 0%,#0f2540 50%,#1a3a5c 100%);min-height:100vh}
+
+.auth-split{display:flex;min-height:100vh}
+
+/* Left brand panel */
+.auth-brand{
+  width:430px;flex-shrink:0;position:relative;
+  display:flex;align-items:center;justify-content:center;
+  padding:48px 44px;overflow:hidden;
+}
+.auth-brand::before{
+  content:'';position:absolute;top:-100px;right:-80px;
+  width:380px;height:380px;border-radius:50%;
+  background:radial-gradient(circle,rgba(201,168,76,0.12),transparent 70%);
+}
+.auth-brand::after{
+  content:'';position:absolute;bottom:-120px;left:-60px;
+  width:320px;height:320px;border-radius:50%;
+  background:radial-gradient(circle,rgba(42,90,138,0.4),transparent 70%);
+}
+.brand-inner{position:relative;z-index:1}
+
+/* Animated floating rings */
+.brand-ring{
+  position:absolute;border-radius:50%;border:1px solid rgba(201,168,76,0.1);animation:spin 20s linear infinite;
+}
+.brand-ring-1{width:240px;height:240px;top:10%;left:50%;transform:translateX(-50%);animation-duration:25s}
+.brand-ring-2{width:380px;height:380px;top:5%;left:50%;transform:translateX(-50%);animation-duration:35s;animation-direction:reverse}
+@keyframes spin{to{transform:translateX(-50%) rotate(360deg)}}
+
+.school-logo{
+  width:68px;height:68px;background:linear-gradient(135deg,var(--gold-light),var(--gold));
+  border-radius:16px;display:flex;align-items:center;justify-content:center;
+  margin-bottom:24px;box-shadow:0 8px 24px rgba(201,168,76,0.4);
+}
+.brand-name{
+  font-family:var(--font-display);font-size:2rem;color:white;
+  margin-bottom:6px;line-height:1.2;
+}
+.brand-tagline{font-size:0.85rem;color:rgba(255,255,255,0.45);margin-bottom:36px}
+
+.brand-features{margin-bottom:40px;display:flex;flex-direction:column;gap:1px}
+.bf-item{
+  display:flex;align-items:center;gap:12px;
+  color:rgba(255,255,255,0.7);font-size:0.875rem;
+  padding:10px 0;border-bottom:1px solid rgba(255,255,255,0.05);transition:color 0.2s;
+}
+.bf-item:last-child{border-bottom:none}
+.bf-item:hover{color:rgba(255,255,255,0.9)}
+.bf-dot{
+  width:28px;height:28px;border-radius:7px;
+  background:rgba(201,168,76,0.15);border:1px solid rgba(201,168,76,0.25);
+  display:flex;align-items:center;justify-content:center;font-size:0.75rem;flex-shrink:0;
+}
+
+.brand-restricted{
+  font-size:0.78rem;color:rgba(255,255,255,0.3);
+  background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);
+  border-radius:8px;padding:9px 14px;display:inline-flex;align-items:center;gap:6px;
+}
+
+/* Right form panel */
+.auth-form-panel{
+  flex:1;display:flex;align-items:center;justify-content:center;
+  padding:40px 32px;background:rgba(255,255,255,0.97);
+}
+.auth-form-wrap{width:100%;max-width:420px}
+
+.form-eyebrow{font-size:0.75rem;font-weight:700;color:var(--gold);letter-spacing:0.1em;text-transform:uppercase;margin-bottom:8px}
+.form-title{font-size:1.6rem;font-weight:700;margin-bottom:6px;color:var(--navy-dark)}
+.form-subtitle{font-size:0.875rem;color:var(--text-muted);margin-bottom:30px}
+
+.input-with-toggle{position:relative}
+.input-with-toggle input{width:100%;padding-right:60px}
+.toggle-pw{
+  position:absolute;right:10px;top:50%;transform:translateY(-50%);
+  background:none;border:none;cursor:pointer;
+  color:var(--text-muted);font-size:0.78rem;font-weight:600;
+  font-family:var(--font-body);padding:4px;
+}
+.toggle-pw:hover{color:var(--navy)}
+
+.checkbox-label{display:flex;align-items:center;gap:8px;font-size:0.85rem;color:var(--text-muted);cursor:pointer}
+.checkbox-label input{width:auto;accent-color:var(--navy)}
+.link-muted{font-size:0.85rem;color:var(--text-muted)}
+.link-muted:hover{color:var(--navy)}
+
+.btn-submit{
+  width:100%;padding:12px;
+  background:linear-gradient(135deg,var(--navy-mid),var(--navy-dark));
+  color:white;border:none;border-radius:var(--radius-md);
+  font-family:var(--font-body);font-size:0.95rem;font-weight:600;
+  cursor:pointer;transition:var(--transition);margin-top:8px;
+  box-shadow:0 4px 14px rgba(15,37,64,0.35);
+}
+.btn-submit:hover{background:linear-gradient(135deg,var(--navy-light),var(--navy-mid));box-shadow:0 6px 20px rgba(15,37,64,0.45)}
+.btn-submit:active{transform:scale(0.98)}
+.btn-submit:disabled{opacity:0.6;cursor:default;transform:none}
+
+.auth-note{text-align:center;font-size:0.8rem;color:var(--text-muted);margin-top:24px;line-height:1.6}
+
+.demo-creds{
+  margin-top:20px;padding:14px;background:var(--bg);border-radius:var(--radius-md);
+  border:1px solid var(--border);font-size:0.78rem;color:var(--text-muted);
+}
+.demo-creds strong{color:var(--navy);display:block;margin-bottom:6px}
+.cred-row{display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px solid var(--border-light)}
+.cred-row:last-child{border-bottom:none}
+
+@media(max-width:760px){
+  .auth-split{flex-direction:column}
+  .auth-brand{width:100%;padding:32px 24px}
+  .brand-features,.brand-ring{display:none}
+  .school-logo{width:52px;height:52px;border-radius:12px}
+  .brand-name{font-size:1.5rem}
+}

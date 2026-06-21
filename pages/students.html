@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>Students — Al-Noor Institute</title>
+  <link rel="stylesheet" href="../css/main.css"/>
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar"></aside>
+  <header class="topbar">
+    <span class="topbar-title">Students</span>
+    <div class="topbar-right">
+      <button class="btn btn-primary" id="btn-add">+ Add Student</button>
+    </div>
+  </header>
+  <main class="main-content">
+    <div class="page-header">
+      <div class="breadcrumb">🏠 <span class="sep">/</span> <span class="cur">Students</span></div>
+      <h1 class="page-title">Student Records</h1>
+      <p class="page-sub">Full student database — add, edit, delete, and search by class, section or roll number.</p>
+    </div>
+
+    <div class="stat-grid mb-6" id="stu-stats"></div>
+
+    <div class="search-bar">
+      <div class="search-wrap">
+        <span class="search-icon">🔍</span>
+        <input type="text" id="q" placeholder="Search by name, roll no, or phone…"/>
+      </div>
+      <select id="f-class"><option value="">All Classes</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option></select>
+      <select id="f-section"><option value="">All Sections</option><option>A</option><option>B</option><option>C</option><option>D</option></select>
+      <select id="f-status"><option value="">All Status</option><option value="active">Active</option><option value="inactive">Inactive</option></select>
+      <select id="f-gender"><option value="">All Genders</option><option>Male</option><option>Female</option></select>
+      <span class="results-count" id="count"></span>
+    </div>
+
+    <div class="card">
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr><th>Roll</th><th>Student</th><th>Father's Name</th><th>Class</th><th>Phone</th><th>Gender</th><th>June Fee</th><th>Status</th><th class="col-actions">Actions</th></tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+      <div id="empty" class="empty-state hidden"><div class="empty-icon">🔍</div><h4>No students found</h4><p>Try adjusting your search or filters</p></div>
+    </div>
+  </main>
+</div>
+
+<!-- Add/Edit Student Modal -->
+<div class="modal-backdrop hidden" id="stu-modal">
+  <div class="modal modal-wide">
+    <div class="modal-header">
+      <h3 id="modal-title">➕ Add New Student</h3>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="alert alert-error hidden" id="modal-err"></div>
+      <input type="hidden" id="edit-id"/>
+      <div class="form-grid">
+        <div class="field"><label>Full Name *</label><input id="f-name" placeholder="Student full name"/></div>
+        <div class="field"><label>Father's Name *</label><input id="f-father" placeholder="Father's full name"/></div>
+        <div class="field"><label>Class *</label>
+          <select id="f-class-m"><option value="">Select class</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option></select></div>
+        <div class="field"><label>Section *</label>
+          <select id="f-section-m"><option value="">Select section</option><option>A</option><option>B</option><option>C</option><option>D</option></select></div>
+        <div class="field"><label>Roll No *</label><input id="f-roll" placeholder="e.g. 101"/></div>
+        <div class="field"><label>Phone Number *</label><input id="f-phone" placeholder="03XX-XXXXXXX"/></div>
+        <div class="field"><label>Date of Birth</label><input id="f-dob" type="date"/></div>
+        <div class="field"><label>Gender</label>
+          <select id="f-gender-m"><option value="">Select</option><option>Male</option><option>Female</option></select></div>
+        <div class="field"><label>Email</label><input id="f-email" type="email" placeholder="student@email.com"/></div>
+        <div class="field"><label>Admission Date</label><input id="f-adm" type="date"/></div>
+        <div class="field"><label>Status</label>
+          <select id="f-status-m"><option value="active">Active</option><option value="inactive">Inactive</option></select></div>
+      </div>
+      <div class="field"><label>Home Address</label><textarea id="f-addr" placeholder="Full home address" rows="2"></textarea></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveStudent()">💾 Save Student</button>
+    </div>
+  </div>
+</div>
+
+<!-- View Student Modal -->
+<div class="modal-backdrop hidden" id="view-modal">
+  <div class="modal modal-wide">
+    <div class="modal-header">
+      <h3>👤 Student Profile</h3>
+      <button class="modal-close" onclick="document.getElementById('view-modal').classList.add('hidden')">✕</button>
+    </div>
+    <div class="modal-body" id="view-body"></div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="document.getElementById('view-modal').classList.add('hidden')">Close</button>
+      <button class="btn btn-gold" id="view-collect-btn">💰 Collect Fee</button>
+      <button class="btn btn-primary" id="view-edit-btn">✏️ Edit</button>
+    </div>
+  </div>
+</div>
+
+<!-- Collect Fee Modal (Quick) -->
+<div class="modal-backdrop hidden" id="fee-quick-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>💰 Collect Fee</h3>
+      <button class="modal-close" onclick="document.getElementById('fee-quick-modal').classList.add('hidden')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="alert alert-error hidden" id="fee-err"></div>
+      <input type="hidden" id="fq-student-id"/>
+      <div id="fq-student-info" style="padding:12px;background:var(--bg);border-radius:8px;margin-bottom:16px;font-size:0.875rem"></div>
+      <div class="form-grid">
+        <div class="field"><label>Month *</label>
+          <select id="fq-month">
+            <option>June 2025</option><option>May 2025</option><option>April 2025</option>
+            <option>March 2025</option><option>February 2025</option><option>January 2025</option>
+          </select></div>
+        <div class="field"><label>Fee Due (Rs) *</label><input id="fq-amount" type="number" placeholder="4500"/></div>
+        <div class="field"><label>Amount Paid (Rs) *</label><input id="fq-paid" type="number" placeholder="4500"/></div>
+        <div class="field"><label>Payment Method</label>
+          <select id="fq-method"><option>Cash</option><option>Online</option><option>Bank Transfer</option><option>Cheque</option></select></div>
+        <div class="field"><label>Payment Date</label><input id="fq-date" type="date"/></div>
+      </div>
+      <div id="fq-preview" class="alert hidden"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="document.getElementById('fee-quick-modal').classList.add('hidden')">Cancel</button>
+      <button class="btn btn-gold" onclick="saveFeeQuick()">💾 Save Fee Record</button>
+    </div>
+  </div>
+</div>
+
+<script src="../js/data.js"></script>
+<script>
+  const session = requireAuth();
+  document.getElementById('sidebar').innerHTML = buildSidebar('students', session);
+  const canEdit = ['admin','principal'].includes(session.role);
+  const canFee  = ['admin','principal','accounts'].includes(session.role);
+
+  function avatarColor(n){const c=['#1a3a5c','#2e7d52','#5c35b8','#0f7070','#8a5f00','#c0192a'];return c[n.charCodeAt(0)%c.length]}
+
+  function renderStats(){
+    const all=DB.students;
+    const active=all.filter(s=>s.status==='active').length;
+    document.getElementById('stu-stats').innerHTML=[
+      {icon:'🎓',label:'Total Students',val:all.length,cls:'si-navy'},
+      {icon:'✅',label:'Active',val:active,cls:'si-green'},
+      {icon:'❌',label:'Inactive',val:all.length-active,cls:'si-red'},
+      {icon:'👨',label:'Male',val:all.filter(s=>s.gender==='Male').length,cls:'si-navy'},
+      {icon:'👩',label:'Female',val:all.filter(s=>s.gender==='Female').length,cls:'si-purple'},
+    ].map(s=>`<div class="stat-card"><div class="stat-icon ${s.cls}">${s.icon}</div>
+      <div class="stat-info"><div class="val">${s.val}</div><div class="lbl">${s.label}</div></div></div>`).join('');
+  }
+
+  function renderTable(){
+    const q=document.getElementById('q').value.toLowerCase();
+    const fc=document.getElementById('f-class').value;
+    const fs=document.getElementById('f-section').value;
+    const ft=document.getElementById('f-status').value;
+    const fg=document.getElementById('f-gender').value;
+
+    const rows=DB.students.filter(s=>
+      (!q||(s.name+s.rollNo+s.phone+s.father).toLowerCase().includes(q))&&
+      (!fc||s.class===fc)&&(!fs||s.section===fs)&&(!ft||s.status===ft)&&(!fg||s.gender===fg)
+    );
+    document.getElementById('count').textContent=rows.length+' student'+(rows.length!==1?'s':'');
+    const tbody=document.getElementById('tbody');
+    const empty=document.getElementById('empty');
+    if(!rows.length){tbody.innerHTML='';empty.classList.remove('hidden');return;}
+    empty.classList.add('hidden');
+    tbody.innerHTML=rows.map(s=>{
+      const fee=DB.fees.find(f=>f.studentId===s.id&&f.month==='June 2025');
+      const fs2=fee?fee.status:'none';
+      const bc=fs2==='paid'?'badge-success':fs2==='partial'?'badge-warning':'badge-danger';
+      const fl=fs2==='paid'?'Paid':fs2==='partial'?'Partial':fs2==='none'?'—':'Unpaid';
+      return `<tr>
+        <td class="td-mono">${s.rollNo}</td>
+        <td><div class="flex items-center gap-2">
+          <div class="avatar avatar-sm" style="background:${avatarColor(s.name)};color:white">${s.name[0]}</div>
+          <div><div class="fw-600">${s.name}</div><div class="text-xs text-muted">${s.email||''}</div></div>
+        </div></td>
+        <td class="text-muted">${s.father}</td>
+        <td><span class="badge badge-info no-dot">Class ${s.class}-${s.section}</span></td>
+        <td>${s.phone}</td>
+        <td>${s.gender?`<span class="badge ${s.gender==='Male'?'badge-info':'badge-purple'} no-dot">${s.gender}</span>`:'—'}</td>
+        <td>${fs2!=='none'?`<span class="badge ${bc}">${fl}</span>`:`<span class="text-muted text-xs">No record</span>`}</td>
+        <td><span class="badge ${s.status==='active'?'badge-success':'badge-muted'}">${s.status}</span></td>
+        <td class="col-actions">
+          <div class="action-group">
+            <button class="btn btn-outline btn-xs" onclick="viewStudent('${s.id}')">👁 View</button>
+            ${canFee?`<button class="btn btn-gold btn-xs" onclick="openFeeQuick('${s.id}')">💰 Fee</button>`:''}
+            ${canEdit?`<button class="btn btn-outline btn-xs" onclick="editStudent('${s.id}')">✏️ Edit</button>
+            <button class="btn btn-danger btn-xs" onclick="deleteStudent('${s.id}','${s.name}')">🗑️</button>`:''}
+          </div>
+        </td></tr>`;
+    }).join('');
+  }
+
+  ['q','f-class','f-section','f-status','f-gender'].forEach(id=>document.getElementById(id).addEventListener('input',renderTable));
+
+  /* ─ Add/Edit Modal ─ */
+  const modal=document.getElementById('stu-modal');
+  function openModal(){modal.classList.remove('hidden')}
+  function closeModal(){modal.classList.add('hidden');clearForm()}
+  function clearForm(){
+    ['edit-id','f-name','f-father','f-roll','f-phone','f-dob','f-email','f-adm','f-addr'].forEach(id=>document.getElementById(id).value='');
+    document.getElementById('f-class-m').value='';document.getElementById('f-section-m').value='';
+    document.getElementById('f-gender-m').value='';document.getElementById('f-status-m').value='active';
+    document.getElementById('modal-err').classList.add('hidden');
+    document.getElementById('modal-title').textContent='➕ Add New Student';
+  }
+
+  document.getElementById('btn-add').onclick=()=>{
+    if(!canEdit){showToast('You do not have permission to add students.','error');return;}
+    clearForm();openModal();
+  };
+
+  function editStudent(id){
+    if(!canEdit){showToast('Permission denied.','error');return;}
+    const s=DB.students.find(x=>x.id===id);if(!s)return;
+    document.getElementById('edit-id').value=s.id;
+    document.getElementById('f-name').value=s.name;document.getElementById('f-father').value=s.father;
+    document.getElementById('f-class-m').value=s.class;document.getElementById('f-section-m').value=s.section;
+    document.getElementById('f-roll').value=s.rollNo;document.getElementById('f-phone').value=s.phone;
+    document.getElementById('f-dob').value=s.dob||'';document.getElementById('f-gender-m').value=s.gender||'';
+    document.getElementById('f-email').value=s.email||'';document.getElementById('f-adm').value=s.admissionDate||'';
+    document.getElementById('f-addr').value=s.address||'';document.getElementById('f-status-m').value=s.status;
+    document.getElementById('modal-title').textContent='✏️ Edit Student';
+    document.getElementById('view-modal').classList.add('hidden');
+    openModal();
+  }
+
+  function saveStudent(){
+    const id=document.getElementById('edit-id').value;
+    const name=document.getElementById('f-name').value.trim();
+    const father=document.getElementById('f-father').value.trim();
+    const cls=document.getElementById('f-class-m').value;
+    const sec=document.getElementById('f-section-m').value;
+    const roll=document.getElementById('f-roll').value.trim();
+    const phone=document.getElementById('f-phone').value.trim();
+    const errEl=document.getElementById('modal-err');
+    if(!name||!father||!cls||!sec||!roll||!phone){
+      errEl.innerHTML='⚠️ Please fill all required fields (marked with *).';errEl.classList.remove('hidden');return;}
+    errEl.classList.add('hidden');
+    const data={name,father,class:cls,section:sec,rollNo:roll,phone,
+      email:document.getElementById('f-email').value.trim(),dob:document.getElementById('f-dob').value,
+      gender:document.getElementById('f-gender-m').value,address:document.getElementById('f-addr').value.trim(),
+      admissionDate:document.getElementById('f-adm').value,status:document.getElementById('f-status-m').value};
+    if(id){const i=DB.students.findIndex(s=>s.id===id);DB.students[i]={...DB.students[i],...data};showToast('Student updated successfully!');}
+    else{DB.students.push({id:genId('S',DB.students),...data});showToast('Student added successfully!');}
+    saveDB();closeModal();renderTable();renderStats();
+  }
+
+  function deleteStudent(id,name){
+    confirmDialog('Delete Student',`Are you sure you want to delete <strong>${name}</strong>? All related fee and attendance records will remain.`,()=>{
+      DB.students=DB.students.filter(s=>s.id!==id);
+      saveDB();renderTable();renderStats();showToast(`${name} deleted.`,'info');
+    });
+  }
+
+  function viewStudent(id){
+    const s=DB.students.find(x=>x.id===id);if(!s)return;
+    const fees=DB.fees.filter(f=>f.studentId===s.id);
+    const latestFee=fees.length?fees.sort((a,b)=>b.id.localeCompare(a.id))[0]:null;
+    const feeStatus=latestFee?latestFee.status:'No record';
+    const bc=feeStatus==='paid'?'badge-success':feeStatus==='partial'?'badge-warning':'badge-danger';
+
+    const attRecords=DB.attendance.filter(a=>a.studentId===s.id);
+    const presentDays=attRecords.filter(a=>a.status==='present').length;
+    const pct=attRecords.length?Math.round(presentDays/attRecords.length*100):0;
+
+    document.getElementById('view-body').innerHTML=`
+      <div style="display:flex;align-items:center;gap:16px;padding:16px;background:linear-gradient(to right,var(--bg),var(--white));border-radius:10px;margin-bottom:20px">
+        <div class="avatar avatar-lg" style="background:${avatarColor(s.name)};color:white;font-size:1.1rem">${s.name.split(' ').map(w=>w[0]).slice(0,2).join('')}</div>
+        <div style="flex:1">
+          <h3 style="font-size:1.1rem;margin-bottom:3px">${s.name}</h3>
+          <p class="text-muted text-sm">Class ${s.class} – Section ${s.section} | Roll No. ${s.rollNo}</p>
+          <p class="text-muted text-xs">${s.email||''}</p>
+        </div>
+        <div style="text-align:right">
+          <span class="badge ${s.status==='active'?'badge-success':'badge-muted'}">${s.status}</span>
+          ${latestFee?`<br><span class="badge ${bc}" style="margin-top:6px">Fee: ${feeStatus}</span>`:''}
+        </div>
+      </div>
+      <div class="form-grid" style="font-size:0.875rem;gap:14px">
+        <div style="padding:12px;background:var(--bg);border-radius:8px"><div class="text-muted text-xs mb-2">FATHER'S NAME</div><strong>${s.father}</strong></div>
+        <div style="padding:12px;background:var(--bg);border-radius:8px"><div class="text-muted text-xs mb-2">PHONE</div><strong>${s.phone}</strong></div>
+        <div style="padding:12px;background:var(--bg);border-radius:8px"><div class="text-muted text-xs mb-2">DATE OF BIRTH</div><strong>${s.dob||'—'}</strong></div>
+        <div style="padding:12px;background:var(--bg);border-radius:8px"><div class="text-muted text-xs mb-2">GENDER</div><strong>${s.gender||'—'}</strong></div>
+        <div style="padding:12px;background:var(--bg);border-radius:8px"><div class="text-muted text-xs mb-2">ADMISSION DATE</div><strong>${s.admissionDate||'—'}</strong></div>
+        <div style="padding:12px;background:var(--bg);border-radius:8px"><div class="text-muted text-xs mb-2">STUDENT ID</div><strong class="td-mono">${s.id}</strong></div>
+        <div style="padding:12px;background:var(--bg);border-radius:8px"><div class="text-muted text-xs mb-2">ATTENDANCE (${attRecords.length} days)</div>
+          <strong>${pct}% present</strong>
+          <div class="progress mt-2"><div class="progress-bar ${pct>=75?'progress-green':pct>=50?'progress-gold':'progress-red'}" style="width:${pct}%"></div></div></div>
+        <div style="padding:12px;background:var(--bg);border-radius:8px"><div class="text-muted text-xs mb-2">TOTAL FEE RECORDS</div><strong>${fees.length} records</strong></div>
+      </div>
+      <div style="padding:12px;background:var(--bg);border-radius:8px;margin-top:14px;font-size:0.875rem">
+        <div class="text-muted text-xs mb-2">ADDRESS</div><strong>${s.address||'—'}</strong></div>
+      ${fees.length?`<div style="margin-top:16px"><div class="section-label">Fee History</div>
+        <table class="data-table"><thead><tr><th>Month</th><th>Due</th><th>Paid</th><th>Status</th></tr></thead><tbody>
+          ${fees.slice(0,5).map(f=>`<tr><td>${f.month}</td><td>Rs ${f.amount.toLocaleString()}</td><td>Rs ${f.paid.toLocaleString()}</td>
+            <td><span class="badge ${f.status==='paid'?'badge-success':f.status==='partial'?'badge-warning':'badge-danger'}">${f.status}</span></td></tr>`).join('')}
+        </tbody></table></div>`:''}`;
+
+    document.getElementById('view-edit-btn').onclick=()=>editStudent(id);
+    document.getElementById('view-collect-btn').onclick=()=>{
+      document.getElementById('view-modal').classList.add('hidden');
+      openFeeQuick(id);
+    };
+    if(!canEdit) document.getElementById('view-edit-btn').style.display='none';
+    if(!canFee)  document.getElementById('view-collect-btn').style.display='none';
+    document.getElementById('view-modal').classList.remove('hidden');
+  }
+
+  /* ─ Quick Fee Modal ─ */
+  function openFeeQuick(stuId){
+    const s=DB.students.find(x=>x.id===stuId);if(!s)return;
+    document.getElementById('fq-student-id').value=stuId;
+    document.getElementById('fq-student-info').innerHTML=`
+      <div class="flex items-center gap-2 mb-2">
+        <div class="avatar avatar-sm" style="background:${avatarColor(s.name)};color:white">${s.name[0]}</div>
+        <div><strong>${s.name}</strong> <span class="text-muted">— Class ${s.class}-${s.section}, Roll ${s.rollNo}</span></div>
+      </div>`;
+    document.getElementById('fq-amount').value=FEE_STRUCT[s.class]||'';
+    document.getElementById('fq-paid').value=FEE_STRUCT[s.class]||'';
+    document.getElementById('fq-date').value=new Date().toISOString().split('T')[0];
+    document.getElementById('fq-preview').classList.add('hidden');
+    document.getElementById('fee-err').classList.add('hidden');
+    document.getElementById('fee-quick-modal').classList.remove('hidden');
+  }
+
+  document.getElementById('fq-paid').addEventListener('input',updateFeePreview);
+  document.getElementById('fq-amount').addEventListener('input',updateFeePreview);
+  function updateFeePreview(){
+    const amt=parseFloat(document.getElementById('fq-amount').value)||0;
+    const paid=parseFloat(document.getElementById('fq-paid').value)||0;
+    const el=document.getElementById('fq-preview');
+    if(!amt){el.classList.add('hidden');return;}
+    const bal=amt-paid;
+    const status=paid>=amt?'success':paid>0?'warning':'error';
+    const msg=paid>=amt?`✅ Fully paid — Rs ${amt.toLocaleString()}`:paid>0?`⚠️ Partial — Rs ${bal.toLocaleString()} still remaining`:`❌ Unpaid — Rs ${amt.toLocaleString()} due`;
+    el.className=`alert alert-${status}`;el.textContent=msg;el.classList.remove('hidden');
+  }
+
+  function saveFeeQuick(){
+    const stuId=document.getElementById('fq-student-id').value;
+    const month=document.getElementById('fq-month').value;
+    const amount=parseFloat(document.getElementById('fq-amount').value);
+    const paid=parseFloat(document.getElementById('fq-paid').value)||0;
+    const errEl=document.getElementById('fee-err');
+    if(!stuId||!month||!amount){errEl.innerHTML='⚠️ Please fill all required fields.';errEl.classList.remove('hidden');return;}
+    errEl.classList.add('hidden');
+    const existing=DB.fees.findIndex(f=>f.studentId===stuId&&f.month===month);
+    const record={studentId:stuId,month,amount,paid,status:paid>=amount?'paid':paid>0?'partial':'unpaid',
+      payDate:document.getElementById('fq-date').value||null,method:document.getElementById('fq-method').value};
+    if(existing>-1){DB.fees[existing]={...DB.fees[existing],...record};}
+    else{DB.fees.push({id:genId('F',DB.fees),...record});}
+    saveDB();
+    document.getElementById('fee-quick-modal').classList.add('hidden');
+    showToast('Fee record saved successfully! 💰');
+    renderTable();
+  }
+
+  if(new URLSearchParams(location.search).get('action')==='add'&&canEdit){clearForm();openModal();}
+
+  renderStats();renderTable();
+</script>
+</body>
+</html>

@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>Fee Records — Al-Noor Institute</title>
+  <link rel="stylesheet" href="../css/main.css"/>
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar"></aside>
+  <header class="topbar">
+    <span class="topbar-title">Fee Records</span>
+    <div class="topbar-right">
+      <button class="btn btn-gold" id="btn-collect">💰 Collect Fee</button>
+    </div>
+  </header>
+  <main class="main-content">
+    <div class="page-header">
+      <div class="breadcrumb">🏠 <span class="sep">/</span> <span class="cur">Fee Records</span></div>
+      <h1 class="page-title">Fee Management</h1>
+      <p class="page-sub">Track all fee collections, generate receipts, and monitor defaulters.</p>
+    </div>
+
+    <div class="stat-grid mb-6" id="fee-stats"></div>
+
+    <div class="search-bar">
+      <div class="search-wrap">
+        <span class="search-icon">🔍</span>
+        <input type="text" id="q" placeholder="Search by student name or roll no…"/>
+      </div>
+      <select id="f-month">
+        <option value="">All Months</option>
+        <option>June 2025</option><option>May 2025</option><option>April 2025</option>
+        <option>March 2025</option><option>February 2025</option><option>January 2025</option>
+      </select>
+      <select id="f-status">
+        <option value="">All Status</option>
+        <option value="paid">Paid</option>
+        <option value="partial">Partial</option>
+        <option value="unpaid">Unpaid</option>
+      </select>
+      <select id="f-class">
+        <option value="">All Classes</option>
+        <option>6</option><option>7</option><option>8</option><option>9</option><option>10</option>
+      </select>
+      <span class="results-count" id="count"></span>
+    </div>
+
+    <div class="card">
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Student</th><th>Class</th><th>Roll</th><th>Month</th>
+              <th>Fee Due</th><th>Paid</th><th>Balance</th><th>Method</th>
+              <th>Date</th><th>Status</th><th class="col-actions">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+      <div id="empty" class="empty-state hidden">
+        <div class="empty-icon">💰</div><h4>No fee records found</h4><p>Try adjusting filters or collect a fee to get started</p>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Collect / Edit Fee Modal -->
+<div class="modal-backdrop hidden" id="fee-modal">
+  <div class="modal modal-wide">
+    <div class="modal-header">
+      <h3 id="fee-modal-title">💰 Collect Fee</h3>
+      <button class="modal-close" onclick="closeFeeModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="alert alert-error hidden" id="fee-err"></div>
+      <input type="hidden" id="edit-fee-id"/>
+      <div class="form-grid">
+        <div class="field"><label>Select Student *</label>
+          <select id="f-student">
+            <option value="">Choose student…</option>
+          </select>
+        </div>
+        <div class="field"><label>Month *</label>
+          <select id="f-month-m">
+            <option>June 2025</option><option>May 2025</option><option>April 2025</option>
+            <option>March 2025</option><option>February 2025</option><option>January 2025</option>
+            <option>December 2024</option><option>November 2024</option><option>October 2024</option>
+          </select>
+        </div>
+        <div class="field"><label>Fee Due (Rs) *</label>
+          <input id="f-amount" type="number" placeholder="Auto-filled from class"/>
+        </div>
+        <div class="field"><label>Amount Paid (Rs) *</label>
+          <input id="f-paid" type="number" placeholder="0"/>
+        </div>
+        <div class="field"><label>Payment Method</label>
+          <select id="f-method">
+            <option>Cash</option><option>Online Transfer</option><option>Bank Transfer</option><option>Cheque</option>
+          </select>
+        </div>
+        <div class="field"><label>Payment Date</label>
+          <input id="f-paydate" type="date"/>
+        </div>
+      </div>
+      <div id="fee-preview" class="alert hidden"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeFeeModal()">Cancel</button>
+      <button class="btn btn-gold" onclick="saveFee()">💾 Save Record</button>
+    </div>
+  </div>
+</div>
+
+<!-- Receipt Modal -->
+<div class="modal-backdrop hidden" id="receipt-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>🧾 Fee Receipt</h3>
+      <button class="modal-close" onclick="document.getElementById('receipt-modal').classList.add('hidden')">✕</button>
+    </div>
+    <div class="modal-body" id="receipt-body"></div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="document.getElementById('receipt-modal').classList.add('hidden')">Close</button>
+      <button class="btn btn-primary" onclick="window.print()">🖨️ Print Receipt</button>
+    </div>
+  </div>
+</div>
+
+<script src="../js/data.js"></script>
+<script>
+  const session = requireAuth();
+  document.getElementById('sidebar').innerHTML = buildSidebar('fees', session);
+  const canEdit = ['admin','principal','accounts'].includes(session.role);
+
+  function avatarColor(n){const c=['#1a3a5c','#2e7d52','#5c35b8','#0f7070','#8a5f00','#c0192a'];return c[n.charCodeAt(0)%c.length];}
+
+  function renderStats(){
+    const all = DB.fees;
+    const collected = all.reduce((a,f)=>a+f.paid,0);
+    const due       = all.reduce((a,f)=>a+f.amount,0);
+    const unpaid    = all.filter(f=>f.status==='unpaid').length;
+    const partial   = all.filter(f=>f.status==='partial').length;
+    const paid      = all.filter(f=>f.status==='paid').length;
+    document.getElementById('fee-stats').innerHTML = [
+      {icon:'💰',label:'Total Collected',val:'Rs '+collected.toLocaleString(),cls:'si-green'},
+      {icon:'📋',label:'Total Due',val:'Rs '+due.toLocaleString(),cls:'si-navy'},
+      {icon:'✅',label:'Fully Paid',val:paid,cls:'si-teal'},
+      {icon:'⚠️',label:'Partial',val:partial,cls:'si-gold'},
+      {icon:'❌',label:'Unpaid',val:unpaid,cls:'si-red'},
+    ].map(s=>`<div class="stat-card"><div class="stat-icon ${s.cls}">${s.icon}</div>
+      <div class="stat-info"><div class="val">${s.val}</div><div class="lbl">${s.label}</div></div></div>`).join('');
+  }
+
+  function renderTable(){
+    const q   = document.getElementById('q').value.toLowerCase();
+    const mo  = document.getElementById('f-month').value;
+    const st  = document.getElementById('f-status').value;
+    const cl  = document.getElementById('f-class').value;
+
+    const rows = DB.fees.filter(f=>{
+      const s = DB.students.find(x=>x.id===f.studentId);
+      if(!s) return false;
+      return (!q || (s.name+s.rollNo).toLowerCase().includes(q)) &&
+             (!mo || f.month===mo) && (!st || f.status===st) && (!cl || s.class===cl);
+    });
+
+    document.getElementById('count').textContent = rows.length+' record'+(rows.length!==1?'s':'');
+    const tbody = document.getElementById('tbody');
+    const empty = document.getElementById('empty');
+    if(!rows.length){tbody.innerHTML='';empty.classList.remove('hidden');return;}
+    empty.classList.add('hidden');
+
+    tbody.innerHTML = rows.map(f=>{
+      const s   = DB.students.find(x=>x.id===f.studentId);
+      const bal = f.amount - f.paid;
+      const bc  = f.status==='paid'?'badge-success':f.status==='partial'?'badge-warning':'badge-danger';
+      return `<tr>
+        <td><div class="flex items-center gap-2">
+          <div class="avatar avatar-sm" style="background:${avatarColor(s.name)};color:white">${s.name[0]}</div>
+          <span class="fw-600">${s.name}</span></div></td>
+        <td><span class="badge badge-info no-dot">Class ${s.class}-${s.section}</span></td>
+        <td class="td-mono">${s.rollNo}</td>
+        <td class="fw-500">${f.month}</td>
+        <td>Rs ${f.amount.toLocaleString()}</td>
+        <td style="color:var(--success);font-weight:600">Rs ${f.paid.toLocaleString()}</td>
+        <td style="color:${bal>0?'var(--danger)':'var(--text-muted)'};font-weight:${bal>0?'600':'400'}">Rs ${bal.toLocaleString()}</td>
+        <td class="text-muted text-sm">${f.method||'—'}</td>
+        <td class="text-muted text-sm">${f.payDate||'—'}</td>
+        <td><span class="badge ${bc}">${f.status}</span></td>
+        <td class="col-actions"><div class="action-group">
+          <button class="btn btn-outline btn-xs" onclick="showReceipt('${f.id}')">🧾</button>
+          ${canEdit?`<button class="btn btn-outline btn-xs" onclick="editFee('${f.id}')">✏️</button>
+          <button class="btn btn-danger btn-xs" onclick="deleteFee('${f.id}')">🗑️</button>`:''}
+        </div></td></tr>`;
+    }).join('');
+  }
+
+  ['q','f-month','f-status','f-class'].forEach(id=>document.getElementById(id).addEventListener('input',renderTable));
+
+  function populateStudents(selectedId=''){
+    const sel = document.getElementById('f-student');
+    sel.innerHTML = '<option value="">Choose student…</option>' +
+      DB.students.filter(s=>s.status==='active')
+        .sort((a,b)=>a.class.localeCompare(b.class)||a.rollNo.localeCompare(b.rollNo))
+        .map(s=>`<option value="${s.id}" ${s.id===selectedId?'selected':''}>
+          ${s.name} — Class ${s.class}-${s.section} (Roll: ${s.rollNo})
+        </option>`).join('');
+  }
+
+  const feeModal = document.getElementById('fee-modal');
+  function openFeeModal(){ feeModal.classList.remove('hidden'); }
+  function closeFeeModal(){ feeModal.classList.add('hidden'); clearFeeForm(); }
+  function clearFeeForm(){
+    document.getElementById('edit-fee-id').value='';
+    document.getElementById('f-student').value='';
+    document.getElementById('f-amount').value='';
+    document.getElementById('f-paid').value='';
+    document.getElementById('f-method').value='Cash';
+    document.getElementById('f-paydate').value=new Date().toISOString().split('T')[0];
+    document.getElementById('fee-preview').classList.add('hidden');
+    document.getElementById('fee-err').classList.add('hidden');
+    document.getElementById('fee-modal-title').textContent='💰 Collect Fee';
+    populateStudents();
+  }
+
+  // Auto-fill fee amount from student class
+  document.getElementById('f-student').addEventListener('change', function(){
+    const s = DB.students.find(x=>x.id===this.value);
+    if(s){ document.getElementById('f-amount').value = FEE_STRUCT[s.class]||''; }
+    updateFeePreview();
+  });
+  document.getElementById('f-amount').addEventListener('input', updateFeePreview);
+  document.getElementById('f-paid').addEventListener('input', updateFeePreview);
+
+  function updateFeePreview(){
+    const amt  = parseFloat(document.getElementById('f-amount').value)||0;
+    const paid = parseFloat(document.getElementById('f-paid').value)||0;
+    const el   = document.getElementById('fee-preview');
+    if(!amt){ el.classList.add('hidden'); return; }
+    const bal = amt - paid;
+    const type = paid>=amt?'success':paid>0?'warning':'error';
+    const msg  = paid>=amt
+      ? `✅ Fully paid — Rs ${amt.toLocaleString()}`
+      : paid>0
+      ? `⚠️ Partial payment — Rs ${bal.toLocaleString()} still remaining`
+      : `❌ No payment entered — Rs ${amt.toLocaleString()} unpaid`;
+    el.className = `alert alert-${type}`;
+    el.textContent = msg;
+    el.classList.remove('hidden');
+  }
+
+  document.getElementById('btn-collect').onclick = ()=>{
+    if(!canEdit){ showToast('You do not have permission to collect fees.','error'); return; }
+    clearFeeForm(); openFeeModal();
+  };
+
+  function editFee(id){
+    if(!canEdit){ showToast('Permission denied.','error'); return; }
+    const f = DB.fees.find(x=>x.id===id);
+    if(!f) return;
+    populateStudents(f.studentId);
+    document.getElementById('edit-fee-id').value = f.id;
+    document.getElementById('f-month-m').value   = f.month;
+    document.getElementById('f-amount').value    = f.amount;
+    document.getElementById('f-paid').value      = f.paid;
+    document.getElementById('f-method').value    = f.method||'Cash';
+    document.getElementById('f-paydate').value   = f.payDate||'';
+    document.getElementById('fee-modal-title').textContent = '✏️ Edit Fee Record';
+    updateFeePreview();
+    openFeeModal();
+  }
+
+  function saveFee(){
+    const id     = document.getElementById('edit-fee-id').value;
+    const stuId  = document.getElementById('f-student').value;
+    const month  = document.getElementById('f-month-m').value;
+    const amount = parseFloat(document.getElementById('f-amount').value);
+    const paid   = parseFloat(document.getElementById('f-paid').value)||0;
+    const errEl  = document.getElementById('fee-err');
+    if(!stuId||!month||!amount){
+      errEl.innerHTML='⚠️ Student, month, and fee amount are required.';
+      errEl.classList.remove('hidden'); return;
+    }
+    errEl.classList.add('hidden');
+    const status = paid>=amount?'paid':paid>0?'partial':'unpaid';
+    const data = { studentId:stuId, month, amount, paid, status,
+      payDate: document.getElementById('f-paydate').value||null,
+      method:  document.getElementById('f-method').value };
+    if(id){
+      const i = DB.fees.findIndex(f=>f.id===id);
+      DB.fees[i] = {...DB.fees[i],...data};
+      showToast('Fee record updated!');
+    } else {
+      // Check if record exists for this student + month
+      const existing = DB.fees.findIndex(f=>f.studentId===stuId&&f.month===month);
+      if(existing>-1){
+        if(!confirm('A record for this student and month already exists. Overwrite?')) return;
+        DB.fees[existing] = {...DB.fees[existing],...data};
+      } else {
+        DB.fees.push({id:genId('F',DB.fees),...data});
+      }
+      showToast('Fee record saved! 💰');
+    }
+    saveDB(); closeFeeModal(); renderTable(); renderStats();
+  }
+
+  function deleteFee(id){
+    confirmDialog('Delete Fee Record','This fee record will be permanently removed.',()=>{
+      DB.fees = DB.fees.filter(f=>f.id!==id);
+      saveDB(); renderTable(); renderStats();
+      showToast('Fee record deleted.','info');
+    });
+  }
+
+  function showReceipt(id){
+    const f = DB.fees.find(x=>x.id===id);
+    const s = DB.students.find(x=>x.id===f?.studentId);
+    if(!f||!s) return;
+    const bal = f.amount - f.paid;
+    const bc  = f.status==='paid'?'badge-success':f.status==='partial'?'badge-warning':'badge-danger';
+    document.getElementById('receipt-body').innerHTML = `
+      <div style="border:2px dashed var(--border);border-radius:12px;padding:24px">
+        <div style="text-align:center;border-bottom:1px solid var(--border);padding-bottom:16px;margin-bottom:20px">
+          <div style="font-size:1.5rem;margin-bottom:4px">🏫</div>
+          <h2 style="font-family:var(--font-display);color:var(--navy-dark);font-size:1.3rem">Al-Noor Institute</h2>
+          <p style="color:var(--text-muted);font-size:0.78rem">Official Fee Receipt</p>
+          <span class="badge ${bc}" style="margin-top:6px;font-size:0.8rem">${f.status.toUpperCase()}</span>
+        </div>
+        <table style="width:100%;border-collapse:collapse;font-size:0.875rem">
+          <tr style="border-bottom:1px solid var(--border-light)"><td style="padding:7px 0;color:var(--text-muted);width:45%">Receipt No.</td><td><strong class="td-mono">${f.id}</strong></td></tr>
+          <tr style="border-bottom:1px solid var(--border-light)"><td style="padding:7px 0;color:var(--text-muted)">Student Name</td><td><strong>${s.name}</strong></td></tr>
+          <tr style="border-bottom:1px solid var(--border-light)"><td style="padding:7px 0;color:var(--text-muted)">Father's Name</td><td>${s.father}</td></tr>
+          <tr style="border-bottom:1px solid var(--border-light)"><td style="padding:7px 0;color:var(--text-muted)">Class / Section</td><td>Class ${s.class} – Section ${s.section}</td></tr>
+          <tr style="border-bottom:1px solid var(--border-light)"><td style="padding:7px 0;color:var(--text-muted)">Roll No.</td><td>${s.rollNo}</td></tr>
+          <tr style="border-bottom:1px solid var(--border-light)"><td style="padding:7px 0;color:var(--text-muted)">Month</td><td><strong>${f.month}</strong></td></tr>
+          <tr style="border-bottom:1px solid var(--border-light)"><td style="padding:7px 0;color:var(--text-muted)">Fee Due</td><td>Rs ${f.amount.toLocaleString()}</td></tr>
+          <tr style="border-bottom:1px solid var(--border-light)"><td style="padding:7px 0;color:var(--text-muted)">Amount Paid</td><td style="color:var(--success);font-weight:700">Rs ${f.paid.toLocaleString()}</td></tr>
+          <tr style="border-bottom:1px solid var(--border-light)"><td style="padding:7px 0;color:var(--text-muted)">Balance</td><td style="color:${bal>0?'var(--danger)':'var(--text-muted)'};font-weight:${bal>0?'700':'400'}">Rs ${bal.toLocaleString()}</td></tr>
+          <tr style="border-bottom:1px solid var(--border-light)"><td style="padding:7px 0;color:var(--text-muted)">Payment Method</td><td>${f.method||'—'}</td></tr>
+          <tr><td style="padding:7px 0;color:var(--text-muted)">Payment Date</td><td>${f.payDate||'—'}</td></tr>
+        </table>
+        <div style="margin-top:20px;padding:12px;background:var(--bg);border-radius:8px;text-align:center;font-size:0.78rem;color:var(--text-muted)">
+          This is a computer-generated receipt. Al-Noor Institute, Karachi.
+        </div>
+      </div>`;
+    document.getElementById('receipt-modal').classList.remove('hidden');
+  }
+
+  // Check for pre-filled student from URL
+  const params = new URLSearchParams(location.search);
+  if(params.get('action')==='collect' && canEdit){
+    clearFeeForm();
+    if(params.get('student')){
+      setTimeout(()=>{ document.getElementById('f-student').value=params.get('student'); document.getElementById('f-student').dispatchEvent(new Event('change')); },100);
+    }
+    openFeeModal();
+  }
+
+  renderStats(); renderTable();
+</script>
+</body>
+</html>

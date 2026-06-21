@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>Teachers — Al-Noor Institute</title>
+  <link rel="stylesheet" href="../css/main.css"/>
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar"></aside>
+  <header class="topbar">
+    <span class="topbar-title">Teachers</span>
+    <div class="topbar-right">
+      <button class="btn btn-primary" id="btn-add">+ Add Teacher</button>
+    </div>
+  </header>
+  <main class="main-content">
+    <div class="page-header">
+      <div class="breadcrumb">🏠 <span class="sep">/</span> <span class="cur">Teachers</span></div>
+      <h1 class="page-title">Teacher Records</h1>
+      <p class="page-sub">Manage all teaching staff — subjects, classes, contact info, and salary records.</p>
+    </div>
+
+    <div class="stat-grid mb-6" id="tea-stats"></div>
+
+    <div class="search-bar">
+      <div class="search-wrap">
+        <span class="search-icon">🔍</span>
+        <input type="text" id="q" placeholder="Search by name or subject…"/>
+      </div>
+      <select id="f-subject">
+        <option value="">All Subjects</option>
+        <option>Mathematics</option><option>English Language</option>
+        <option>Physics</option><option>Chemistry</option>
+        <option>Biology</option><option>Urdu Literature</option>
+      </select>
+      <select id="f-status"><option value="">All Status</option><option value="active">Active</option><option value="inactive">Inactive / Left</option></select>
+      <span class="results-count" id="count"></span>
+    </div>
+
+    <div class="card">
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>ID</th><th>Teacher</th><th>Subject</th><th>Classes</th><th>Phone</th><th>Qualification</th><th>Salary</th><th>Status</th><th class="col-actions">Actions</th></tr></thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+      <div id="empty" class="empty-state hidden"><div class="empty-icon">👩‍🏫</div><h4>No teachers found</h4><p>Try adjusting your search filters</p></div>
+    </div>
+  </main>
+</div>
+
+<!-- Add/Edit Modal -->
+<div class="modal-backdrop hidden" id="tea-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="modal-title">➕ Add Teacher</h3>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="alert alert-error hidden" id="modal-err"></div>
+      <input type="hidden" id="edit-id"/>
+      <div class="form-grid">
+        <div class="field"><label>Full Name *</label><input id="f-name" placeholder="Teacher full name"/></div>
+        <div class="field"><label>Subject *</label><input id="f-subject" placeholder="e.g. Mathematics"/></div>
+        <div class="field"><label>Classes Assigned</label><input id="f-classes" placeholder="e.g. 9,10"/></div>
+        <div class="field"><label>Phone *</label><input id="f-phone" placeholder="03XX-XXXXXXX"/></div>
+        <div class="field"><label>Email</label><input id="f-email" type="email" placeholder="teacher@alnoor.edu.pk"/></div>
+        <div class="field"><label>Qualification</label><input id="f-qual" placeholder="e.g. MSc Mathematics"/></div>
+        <div class="field"><label>Join Date</label><input id="f-join" type="date"/></div>
+        <div class="field"><label>Monthly Salary (Rs)</label><input id="f-salary" type="number" placeholder="65000"/></div>
+        <div class="field"><label>Status</label>
+          <select id="f-status-m"><option value="active">Active</option><option value="inactive">Inactive / Left</option></select></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveTeacher()">💾 Save Teacher</button>
+    </div>
+  </div>
+</div>
+
+<!-- View Modal -->
+<div class="modal-backdrop hidden" id="view-modal">
+  <div class="modal">
+    <div class="modal-header"><h3>👩‍🏫 Teacher Profile</h3>
+      <button class="modal-close" onclick="document.getElementById('view-modal').classList.add('hidden')">✕</button></div>
+    <div class="modal-body" id="view-body"></div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="document.getElementById('view-modal').classList.add('hidden')">Close</button>
+      <button class="btn btn-primary" id="view-edit-btn">✏️ Edit</button>
+    </div>
+  </div>
+</div>
+
+<script src="../js/data.js"></script>
+<script>
+  const session=requireAuth();
+  document.getElementById('sidebar').innerHTML=buildSidebar('teachers',session);
+  const canEdit=['admin','principal'].includes(session.role);
+
+  const subjectColors={'Mathematics':'si-navy','English Language':'si-green','Physics':'si-teal','Chemistry':'si-gold','Biology':'si-purple','Urdu Literature':'si-red'};
+  function avatarColor(n){const c=['#1a3a5c','#2e7d52','#5c35b8','#0f7070','#8a5f00','#c0192a'];return c[n.charCodeAt(0)%c.length]}
+
+  function renderStats(){
+    const all=DB.teachers;
+    const active=all.filter(t=>t.status==='active');
+    const totalSalary=active.reduce((a,t)=>a+(parseInt(t.salary)||0),0);
+    document.getElementById('tea-stats').innerHTML=[
+      {icon:'👩‍🏫',label:'Total Teachers',val:all.length,cls:'si-navy'},
+      {icon:'✅',label:'Active',val:active.length,cls:'si-green'},
+      {icon:'💰',label:'Monthly Payroll',val:'Rs '+totalSalary.toLocaleString(),cls:'si-gold'},
+      {icon:'📚',label:'Subjects',val:[...new Set(all.map(t=>t.subject))].length,cls:'si-purple'},
+    ].map(s=>`<div class="stat-card"><div class="stat-icon ${s.cls}">${s.icon}</div>
+      <div class="stat-info"><div class="val">${s.val}</div><div class="lbl">${s.label}</div></div></div>`).join('');
+  }
+
+  function renderTable(){
+    const q=document.getElementById('q').value.toLowerCase();
+    const fs=document.getElementById('f-subject').value;
+    const ft=document.getElementById('f-status').value;
+    const rows=DB.teachers.filter(t=>
+      (!q||(t.name+t.subject).toLowerCase().includes(q))&&(!fs||t.subject===fs)&&(!ft||t.status===ft));
+    document.getElementById('count').textContent=rows.length+' teacher'+(rows.length!==1?'s':'');
+    const empty=document.getElementById('empty');const tbody=document.getElementById('tbody');
+    if(!rows.length){tbody.innerHTML='';empty.classList.remove('hidden');return;}
+    empty.classList.add('hidden');
+    tbody.innerHTML=rows.map(t=>`<tr>
+      <td class="td-mono text-muted">${t.id}</td>
+      <td><div class="flex items-center gap-2">
+        <div class="avatar avatar-sm" style="background:${avatarColor(t.name)};color:white">${t.name.split(' ').slice(-1)[0][0]}</div>
+        <div><div class="fw-600">${t.name}</div><div class="text-xs text-muted">${t.email||''}</div></div></div></td>
+      <td><span class="badge ${subjectColors[t.subject]||'badge-muted'} no-dot">${t.subject}</span></td>
+      <td class="text-muted">${t.classes||'—'}</td>
+      <td>${t.phone}</td>
+      <td class="text-muted text-sm">${t.qualification||'—'}</td>
+      <td class="fw-600">Rs ${parseInt(t.salary||0).toLocaleString()}</td>
+      <td><span class="badge ${t.status==='active'?'badge-success':'badge-muted'}">${t.status}</span></td>
+      <td class="col-actions"><div class="action-group">
+        <button class="btn btn-outline btn-xs" onclick="viewTeacher('${t.id}')">👁 View</button>
+        ${canEdit?`<button class="btn btn-outline btn-xs" onclick="editTeacher('${t.id}')">✏️ Edit</button>
+        <button class="btn btn-danger btn-xs" onclick="deleteTeacher('${t.id}','${t.name}')">🗑️</button>`:''}
+      </div></td></tr>`).join('');
+  }
+  ['q','f-subject','f-status'].forEach(id=>document.getElementById(id).addEventListener('input',renderTable));
+
+  const modal=document.getElementById('tea-modal');
+  function closeModal(){modal.classList.add('hidden');clearForm()}
+  function clearForm(){
+    ['edit-id','f-name','f-subject','f-classes','f-phone','f-email','f-qual','f-join','f-salary'].forEach(id=>document.getElementById(id).value='');
+    document.getElementById('f-status-m').value='active';
+    document.getElementById('modal-err').classList.add('hidden');
+    document.getElementById('modal-title').textContent='➕ Add Teacher';
+  }
+  document.getElementById('btn-add').onclick=()=>{
+    if(!canEdit){showToast('Permission denied.','error');return;}
+    clearForm();modal.classList.remove('hidden');
+  };
+
+  function editTeacher(id){
+    if(!canEdit){showToast('Permission denied.','error');return;}
+    const t=DB.teachers.find(x=>x.id===id);if(!t)return;
+    document.getElementById('edit-id').value=t.id;
+    document.getElementById('f-name').value=t.name;document.getElementById('f-subject').value=t.subject;
+    document.getElementById('f-classes').value=t.classes||'';document.getElementById('f-phone').value=t.phone;
+    document.getElementById('f-email').value=t.email||'';document.getElementById('f-qual').value=t.qualification||'';
+    document.getElementById('f-join').value=t.joinDate||'';document.getElementById('f-salary').value=t.salary||'';
+    document.getElementById('f-status-m').value=t.status;
+    document.getElementById('modal-title').textContent='✏️ Edit Teacher';
+    document.getElementById('view-modal').classList.add('hidden');
+    modal.classList.remove('hidden');
+  }
+
+  function saveTeacher(){
+    const id=document.getElementById('edit-id').value;
+    const name=document.getElementById('f-name').value.trim();
+    const subject=document.getElementById('f-subject').value.trim();
+    const phone=document.getElementById('f-phone').value.trim();
+    const errEl=document.getElementById('modal-err');
+    if(!name||!subject||!phone){errEl.innerHTML='⚠️ Name, subject, and phone are required.';errEl.classList.remove('hidden');return;}
+    errEl.classList.add('hidden');
+    const data={name,subject,phone,classes:document.getElementById('f-classes').value,
+      email:document.getElementById('f-email').value,qualification:document.getElementById('f-qual').value,
+      joinDate:document.getElementById('f-join').value,salary:document.getElementById('f-salary').value,
+      status:document.getElementById('f-status-m').value};
+    if(id){const i=DB.teachers.findIndex(t=>t.id===id);DB.teachers[i]={...DB.teachers[i],...data};showToast('Teacher updated!');}
+    else{DB.teachers.push({id:genId('T',DB.teachers),...data});showToast('Teacher added!');}
+    saveDB();closeModal();renderTable();renderStats();
+  }
+
+  function deleteTeacher(id,name){
+    confirmDialog('Delete Teacher',`Remove <strong>${name}</strong> from the system?`,()=>{
+      DB.teachers=DB.teachers.filter(t=>t.id!==id);
+      saveDB();renderTable();renderStats();showToast(`${name} removed.`,'info');
+    });
+  }
+
+  function viewTeacher(id){
+    const t=DB.teachers.find(x=>x.id===id);if(!t)return;
+    document.getElementById('view-body').innerHTML=`
+      <div style="display:flex;align-items:center;gap:16px;padding:16px;background:var(--bg);border-radius:10px;margin-bottom:20px">
+        <div class="avatar avatar-lg" style="background:${avatarColor(t.name)};color:white;font-size:1.1rem">${t.name.split(' ').filter(w=>w.match(/[A-Z]/)).map(w=>w[0]).slice(0,2).join('')||t.name[0]}</div>
+        <div><h3 style="font-size:1.05rem">${t.name}</h3>
+          <span class="badge ${subjectColors[t.subject]||'badge-muted'} no-dot" style="margin-top:4px">${t.subject}</span></div>
+        <span class="badge ${t.status==='active'?'badge-success':'badge-muted'}" style="margin-left:auto">${t.status}</span>
+      </div>
+      <div class="form-grid" style="font-size:0.875rem;gap:12px">
+        <div style="padding:12px;background:var(--bg);border-radius:8px"><div class="text-muted text-xs mb-1">TEACHER ID</div><strong class="td-mono">${t.id}</strong></div>
+        <div style="padding:12px;background:var(--bg);border-radius:8px"><div class="text-muted text-xs mb-1">CLASSES</div><strong>${t.classes||'—'}</strong></div>
+        <div style="padding:12px;background:var(--bg);border-radius:8px"><div class="text-muted text-xs mb-1">PHONE</div><strong>${t.phone}</strong></div>
+        <div style="padding:12px;background:var(--bg);border-radius:8px"><div class="text-muted text-xs mb-1">EMAIL</div><strong>${t.email||'—'}</strong></div>
+        <div style="padding:12px;background:var(--bg);border-radius:8px"><div class="text-muted text-xs mb-1">QUALIFICATION</div><strong>${t.qualification||'—'}</strong></div>
+        <div style="padding:12px;background:var(--bg);border-radius:8px"><div class="text-muted text-xs mb-1">JOIN DATE</div><strong>${t.joinDate||'—'}</strong></div>
+        <div style="padding:12px;background:var(--success-bg);border-radius:8px"><div class="text-muted text-xs mb-1">MONTHLY SALARY</div><strong style="color:var(--success)">Rs ${parseInt(t.salary||0).toLocaleString()}</strong></div>
+      </div>`;
+    document.getElementById('view-edit-btn').onclick=()=>editTeacher(id);
+    if(!canEdit) document.getElementById('view-edit-btn').style.display='none';
+    document.getElementById('view-modal').classList.remove('hidden');
+  }
+
+  if(new URLSearchParams(location.search).get('action')==='add'&&canEdit){clearForm();modal.classList.remove('hidden');}
+  renderStats();renderTable();
+</script>
+</body>
+</html>
